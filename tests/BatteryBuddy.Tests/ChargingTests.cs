@@ -246,6 +246,30 @@ public class RegistryChargingTests
     }
 
     [Fact]
+    public void Buds_out_of_their_case_never_charge_even_when_the_level_rises()
+    {
+        DeviceReading Buds(int level, double minutes) =>
+            TestReadings.Make("Buds", DeviceKind.Earbuds, at: TestReadings.T0.AddMinutes(minutes), source: "galaxy-buds",
+                detail: new BudsDetail(level, level, 90, LeftWorn: true, RightWorn: true));
+        _registry.Apply("galaxy-buds", new[] { Buds(50, 0) });
+        _registry.Apply("galaxy-buds", new[] { Buds(55, 1) });
+        Assert.False(Assert.Single(_registry.Connected).IsCharging);
+        Assert.Null(_registry.NextChargeExpiry(TestReadings.T0.AddMinutes(1)));
+    }
+
+    [Fact]
+    public void Buds_taken_out_of_their_case_stop_charging_at_once()
+    {
+        DeviceReading Buds(int level, double minutes, bool inCase) =>
+            TestReadings.Make("Buds", DeviceKind.Earbuds, at: TestReadings.T0.AddMinutes(minutes), source: "galaxy-buds",
+                detail: new BudsDetail(level, level, 90, false, false, LeftInCase: inCase, RightInCase: inCase));
+        _registry.Apply("galaxy-buds", new[] { Buds(50, 0, inCase: true) });
+        _registry.Apply("galaxy-buds", new[] { Buds(60, 5, inCase: true) });   // a real rise: inference would hold it ~10 min
+        _registry.Apply("galaxy-buds", new[] { Buds(60, 6, inCase: false) });
+        Assert.False(Assert.Single(_registry.Connected).IsCharging);
+    }
+
+    [Fact]
     public void Buds_in_case_are_charging()
     {
         var buds = TestReadings.Make("Buds", DeviceKind.Earbuds,

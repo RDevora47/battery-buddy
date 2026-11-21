@@ -228,6 +228,23 @@ public class RegistryChargingTests
         Assert.Null(_registry.NextChargeExpiry(TestReadings.T0.AddMinutes(12)));
     }
 
+    [Theory]
+    [InlineData(true)]    // reported as disconnected
+    [InlineData(false)]   // dropped from the snapshot
+    public void A_disconnect_restarts_from_the_level_it_comes_back_with(bool reported)
+    {
+        // Gaps well under MaxSilence: only the disconnect (the one that plays the ploof) can break the connection.
+        var registry = new DeviceRegistry();
+        registry.Apply("windows", new[] { Mouse(50, 0) });
+        registry.Apply("windows", reported
+            ? new[] { TestReadings.Make("MX Master 3S", DeviceKind.Mouse, connected: false, battery: 50, at: TestReadings.T0.AddMinutes(1)) }
+            : Array.Empty<DeviceReading>());
+        registry.Apply("windows", new[] { Mouse(60, 2) });
+        Assert.False(Assert.Single(registry.Connected).IsCharging);
+        registry.Apply("windows", new[] { Mouse(61, 4) });
+        Assert.True(Assert.Single(registry.Connected).IsCharging);
+    }
+
     [Fact]
     public void Buds_in_case_are_charging()
     {

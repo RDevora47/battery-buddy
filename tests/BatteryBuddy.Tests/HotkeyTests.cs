@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using BatteryBuddy.Pet.Ui;
 
 namespace BatteryBuddy.Tests;
@@ -21,14 +23,18 @@ public class HotkeyTests
     {
         Assert.True(new Hotkey(1, HotkeyModifiers.None, F13).IsAllowed);
         Assert.True(new Hotkey(1, HotkeyModifiers.None, 0x13).IsAllowed);   // Pause
+        Assert.True(new Hotkey(1, HotkeyModifiers.None, 0x91).IsAllowed);   // ScrollLock
     }
 
     [Fact]
-    public void Typing_keys_need_ctrl_alt_or_win()
+    public void Typing_and_editing_keys_need_ctrl_alt_or_win()
     {
         Assert.False(new Hotkey(1, HotkeyModifiers.None, 'A').IsAllowed);
         Assert.False(new Hotkey(1, HotkeyModifiers.None, Space).IsAllowed);
         Assert.False(new Hotkey(1, HotkeyModifiers.None, Comma).IsAllowed);
+        Assert.False(new Hotkey(1, HotkeyModifiers.None, 0x09).IsAllowed);   // Tab
+        Assert.False(new Hotkey(1, HotkeyModifiers.None, 0x0D).IsAllowed);   // Enter
+        Assert.False(new Hotkey(1, HotkeyModifiers.Shift, 0x26).IsAllowed);  // Shift+Up selects text
         Assert.False(new Hotkey(1, HotkeyModifiers.Shift, 'A').IsAllowed);   // that's just a capital A
         Assert.True(new Hotkey(1, HotkeyModifiers.Ctrl, 'A').IsAllowed);
         Assert.True(new Hotkey(1, HotkeyModifiers.Win, '1').IsAllowed);
@@ -47,5 +53,15 @@ public class HotkeyTests
     {
         Assert.True(new Hotkey(1, HotkeyModifiers.Ctrl, F13).SameKeys(new Hotkey(2, HotkeyModifiers.Ctrl, F13)));
         Assert.False(new Hotkey(1, HotkeyModifiers.Ctrl, F13).SameKeys(new Hotkey(2, HotkeyModifiers.Alt, F13)));
+    }
+
+    [Fact]
+    public void Survives_settings_json_like_the_app_writes_it()
+    {
+        var options = new JsonSerializerOptions { Converters = { new JsonStringEnumConverter() } };
+        IReadOnlyList<Hotkey> saved = new[] { new Hotkey(2, HotkeyModifiers.Ctrl | HotkeyModifiers.Alt, F13) };
+        var json = JsonSerializer.Serialize(saved, options);
+        Assert.Contains("\"Alt, Ctrl\"", json);
+        Assert.Equal(saved, JsonSerializer.Deserialize<IReadOnlyList<Hotkey>>(json, options));
     }
 }

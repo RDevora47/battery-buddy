@@ -7,6 +7,7 @@ public partial class App : Application
     Mutex? _singleInstance;
     PetController? _controller;
     TrayIcon? _tray;
+    HotkeysWindow? _shortcuts;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -34,11 +35,24 @@ public partial class App : Application
             () => controller.BatteryStyle, style => controller.BatteryStyle = style,
             SkinLoader.Pets, () => controller.Skin, skin => controller.Skin = skin,
             () => controller.Hat, hat => controller.Hat = hat,
-            () => controller.Vanish, style => controller.Vanish = style, Shutdown);
+            () => controller.Vanish, style => controller.Vanish = style, OpenShortcuts, Shutdown);
         var tray = _tray;
         controller.SkinChanged += () => tray.SetIcon(controller.IconSprite);
         window.MenuRequested += _tray.ShowMenu;
         await _controller.StartAsync();
+    }
+
+    // One dialog at a time: picking the item again brings it forward.
+    void OpenShortcuts()
+    {
+        if (_controller is null) return;
+        if (_shortcuts is null)
+        {
+            _shortcuts = new HotkeysWindow(_controller);
+            _shortcuts.Closed += (_, _) => _shortcuts = null;
+            _shortcuts.Show();
+        }
+        _shortcuts.Activate();
     }
 
     protected override void OnExit(ExitEventArgs e)

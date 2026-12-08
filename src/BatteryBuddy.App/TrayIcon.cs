@@ -14,7 +14,7 @@ sealed class TrayIcon : IDisposable
     public TrayIcon(Sprite iconSprite, Func<Task> rescan, Action move, Func<BatteryStyle> getStyle, Action<BatteryStyle> setStyle,
         IReadOnlyList<(string Skin, string Name)> pets, Func<string> getSkin, Action<string> setSkin,
         Func<FullChargeHat> getHat, Action<FullChargeHat> setHat, Func<VanishStyle> getVanish, Action<VanishStyle> setVanish,
-        Action quit)
+        Action openShortcuts, Action quit)
     {
         _petName = () => pets.FirstOrDefault(p => p.Skin == getSkin()).Name ?? "";
         _menu = new WinForms.ContextMenuStrip();
@@ -94,6 +94,9 @@ sealed class TrayIcon : IDisposable
         display.DropDownItems.Add(gauge);
         Sync();
         _menu.Items.Add(display);
+
+        // Keys that switch the mouse to a channel without the picker.
+        _menu.Items.Add("Channel shortcuts…", null, (_, _) => openShortcuts());
 
         var startup = new WinForms.ToolStripMenuItem("Start with Windows")
         {

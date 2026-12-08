@@ -49,6 +49,8 @@ sealed class PetController : IDisposable
     DeviceReading? _pickerMouse;         // the mouse the open picker switches
     bool _pickerVerified;
     bool _openingPicker;                 // asking the mouse for its channels
+    HotkeyRegistrar? _hotkeys;           // from StartAsync, once the window has its handle
+    bool _hotkeySwitching;               // a shortcut is asking or switching the mouse
 
     public PetController(PetWindow window, IBatteryBackend backend, IDeviceConnector connector)
     {
@@ -243,6 +245,9 @@ sealed class PetController : IDisposable
         PlaceWindow();
         _window.Show();
         _input.Start(_window);
+        _hotkeys = new HotkeyRegistrar(_window);
+        _hotkeys.Pressed += channel => _ = SwitchByHotkeyAsync(channel);
+        _hotkeys.Register(Hotkeys);
         _fullScreen.Start();
         Render();
         await _backend.StartAsync(_cts.Token);
@@ -366,7 +371,7 @@ sealed class PetController : IDisposable
             ClosePicker();   // right-clicking the mouse again
             return;
         }
-        if (_openingPicker || _picker.IsSwitching) return;   // still asking the mouse, or still confirming a switch
+        if (_openingPicker || _picker.IsSwitching || _hotkeySwitching) return;   // still asking the mouse, or still confirming a switch
         _openingPicker = true;
         try { await OpenPickerAsync(device); }
         catch (Exception ex) when (!_cts.IsCancellationRequested) { Log.Write($"channel picker failed: {ex.Message}"); }
@@ -410,6 +415,51 @@ sealed class PetController : IDisposable
         }
         catch (Exception ex) when (!_cts.IsCancellationRequested) { Log.Write($"channel switch failed: {ex.Message}"); }
         finally { _picker.SwitchFinished(); }
+    }
+
+    /// <summary>The channel shortcuts, as saved.</summary>
+    public IReadOnlyList<Hotkey> Hotkeys => _settings.Hotkeys ?? Array.Empty<Hotkey>();
+
+    /// <summary>Saves and registers these shortcuts; returns the channels whose keys another app already owns.</summary>
+    public IReadOnlyList<int> SetHotkeys(IReadOnlyList<Hotkey> hotkeys)
+    {
+        _settings = _settings with { Hotkeys = hotkeys };
+        _settings.Save();
+        return _hotkeys?.Register(hotkeys) ?? Array.Empty<int>();
+    }
+
+    /// <summary>While the shortcuts dialog records keys, pressing a saved shortcut records it instead of switching.</summary>
+    public void PauseHotkeys() => _hotkeys?.UnregisterAll();
+
+    public void ResumeHotkeys() => _hotkeys?.Register(Hotkeys);
+
+    // Straight to the channel, no picker; but asks first, so an empty slot or the current one isn't sent.
+    async Task SwitchByHotkeyAsync(int channel)
+    {
+        if (_hotkeySwitching || _openingPicker || _picker.IsSwitching) return;
+        var mouse = _backend.Connected.FirstOrDefault(d => d is { Kind: DeviceKind.Mouse, NoBattery: false } && _backend.CanSwitchHost(d));
+        if (mouse is null)
+        {
+            Say(SwitchText.NoMouse);
+            return;
+        }
+        _hotkeySwitching = true;
+        try
+        {
+            bool verified = _backend.IsVerifiedSwitcher(mouse);
+            var hosts = await _backend.GetHostsAsync(mouse, _cts.Token);
+            if (hosts is null) Say(SwitchText.NoAnswer(verified));
+            else if (hosts.Current == channel) Say(SwitchText.AlreadyOn(channel));
+            else if (hosts.Channels.FirstOrDefault(c => c.Number == channel) is not { Paired: true }) Say(SwitchText.Empty(channel));
+            else
+            {
+                ClosePicker();
+                var result = await _backend.SwitchHostAsync(mouse, channel, _cts.Token);
+                Say(result == SwitchResult.Switched ? SwitchText.Switched(channel) : SwitchText.SwitchFailed(verified));
+            }
+        }
+        catch (Exception ex) when (!_cts.IsCancellationRequested) { Log.Write($"hotkey switch failed: {ex.Message}"); }
+        finally { _hotkeySwitching = false; }
     }
 
     async Task ConnectRememberedAsync()
@@ -553,6 +603,7 @@ sealed class PetController : IDisposable
     {
         _cts.Cancel();
         _input.Dispose();
+        _hotkeys?.Dispose();
         _fullScreen.Dispose();
         _peekTimer.Stop();
         _frameTimer.Stop();

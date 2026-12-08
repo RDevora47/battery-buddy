@@ -128,9 +128,10 @@ public sealed class DeviceRegistry
     static string DrainSource(DeviceReading reading) =>
         reading.Detail is { } buds ? $"{reading.Source}:{(buds.LeftInCase ? "" : "L")}{(buds.RightInCase ? "" : "R")}" : reading.Source;
 
+    // Buds only charge in their case, so where the case state is known it decides, and a rise out of it is noise.
     DeviceReading WithCharging(DeviceReading reading, DateTimeOffset now) =>
         reading.ChargingKnown ? reading
-            : reading with { IsCharging = reading.Detail?.AnyInCase == true || _charge.IsCharging(reading.Key, now) };
+            : reading with { IsCharging = reading.Detail is { } buds ? buds.AnyInCase : _charge.IsCharging(reading.Key, now) };
 
     void Raise(DeviceChange change)
     {

@@ -19,7 +19,7 @@ static class Backends
     /// <summary>Call on the UI thread: the hub raises its events on the context it was created on.</summary>
     public static IBatteryBackend Create()
     {
-        var charge = new ChargeTracker(DeviceStatsFile.Load());
+        var charge = new ChargeTracker(DeviceStatsFile.Load(), ChargeTracker.MaxSilenceFor(WindowsPollInterval));
         charge.StatsChanged += () => DeviceStatsFile.Save(charge.Stats);
         var drain = new DrainHistory(UsageFile.Load());
         drain.Changed += () => UsageFile.Save(drain.All);

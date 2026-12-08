@@ -20,4 +20,11 @@ public class SwitchTextTests
         Assert.Equal("Couldn't switch. Click the mouse and retry.", SwitchText.SwitchFailed(verified: true));
         Assert.Equal(SwitchText.CantSwitch, SwitchText.SwitchFailed(verified: false));
     }
+
+    [Fact]
+    public void A_shortcut_says_when_there_is_nothing_to_do()
+    {
+        Assert.Equal("Already on channel 2.", SwitchText.AlreadyOn(2));
+        Assert.Equal("No mouse to switch.", SwitchText.NoMouse);
+    }
 }

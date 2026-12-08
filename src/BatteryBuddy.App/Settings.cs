@@ -3,12 +3,14 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using BatteryBuddy.Pet.Animation;
 using BatteryBuddy.Pet.Scene;
+using BatteryBuddy.Pet.Ui;
 using BatteryBuddy.Backend;
 
 namespace BatteryBuddy.App;
 
 sealed record Settings(double? Left, double? Top, BatteryStyle BatteryStyle = BatteryStyle.Outline, string Skin = SkinLoader.Default,
-    FullChargeHat Hat = FullChargeHat.SaiyanHair, VanishStyle Vanish = VanishStyle.Magician)
+    FullChargeHat Hat = FullChargeHat.SaiyanHair, VanishStyle Vanish = VanishStyle.Magician,
+    IReadOnlyList<Hotkey>? Hotkeys = null)
 {
     static readonly string FilePath = AppDataFile("settings.json");
 

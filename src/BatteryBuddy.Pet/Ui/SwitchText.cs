@@ -11,6 +11,12 @@ public static class SwitchText
 
     public static string Empty(int channel) => $"Channel {channel} is empty. Pair it first.";
 
+    /// <summary>A shortcut for the channel the mouse is already on.</summary>
+    public static string AlreadyOn(int channel) => $"Already on channel {channel}.";
+
+    /// <summary>A shortcut pressed with no mouse connected that a source could switch.</summary>
+    public const string NoMouse = "No mouse to switch.";
+
     /// <summary>The channels couldn't be read.</summary>
     public static string NoAnswer(bool verified) => verified ? NotAnswering : CantSwitch;
 
